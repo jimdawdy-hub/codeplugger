@@ -1,19 +1,98 @@
-# CODEPLUGGER
+# CODEPLUGGER — Baofeng DM-32UV Codeplug Generator
 
-Automatic codeplug generation for the **Baofeng DM-32UV** DMR radio.
+A free DMR codeplug generator for the **Baofeng DM-32UV**. Pick your states,
+networks and talkgroups, and it writes a complete DMR codeplug as CSV files,
+ready for CPS CSV import into the DM-32UV programming software.
 
-Pulls repeater data from RadioID, BrandMeister, and a bundled database of 16,000+
-repeaters built from RepeaterBook KML data and regional directory PDFs. Produces
-CSV files ready to import into the DM-32UV CPS programming software.
+Repeater data comes from RadioID and BrandMeister, plus a bundled database of
+16,000+ analog repeaters built from RepeaterBook KML data and regional directory
+PDFs. The bottom of the app's page shows how old the bundled data is.
 
-Available as a **Docker container**, a **downloadable package**, and a
-**command-line tool**.
+Runs on Windows, macOS and Linux as a **downloadable package**, a **Docker
+container**, or a **command-line tool**.
 
 ![CODEPLUGGER](web/static/logo.png)
 
 ---
 
-## Install — Docker (recommended if you have it)
+## Supported Radios & CPS Import Order
+
+| Radio | Status |
+|---|---|
+| Baofeng DM-32UV | Tested with the radio and its CPS software |
+| Any other radio | Not supported. The CSV layout is specific to the DM-32UV CPS |
+
+Unzip the codeplug and import the files into the CPS **in this order**:
+
+1. `dmr_id.csv` as **DMR ID** / **Radio ID**
+2. `talk_groups.csv` as **Talk Groups**
+3. `channels.csv` as **Channels**
+4. `zones.csv` as **Zones**
+
+Do not skip step 1. Without it, every channel shows as `Null Ch.` on the radio.
+[Output](#output) explains why.
+
+---
+
+## Install — Download the Package (Recommended — Windows / macOS / Linux)
+
+**No Python, no terminal, no setup. Just download and run.**
+
+1. Download the file for your computer:
+
+   | Platform | File to download |
+   |---|---|
+   | Windows | [`CODEPLUGGER-windows.zip`](https://github.com/jimdawdy-hub/codeplugger/releases/latest/download/CODEPLUGGER-windows.zip) |
+   | macOS (Apple Silicon: M1 or newer) | [`CODEPLUGGER-macos.tar.gz`](https://github.com/jimdawdy-hub/codeplugger/releases/latest/download/CODEPLUGGER-macos.tar.gz) |
+   | macOS (Intel) | [`CODEPLUGGER-macos-x86_64.tar.gz`](https://github.com/jimdawdy-hub/codeplugger/releases/latest/download/CODEPLUGGER-macos-x86_64.tar.gz) |
+   | Linux (x86_64) | [`CODEPLUGGER-linux.tar.gz`](https://github.com/jimdawdy-hub/codeplugger/releases/latest/download/CODEPLUGGER-linux.tar.gz) |
+
+   Older versions and release notes are on the [**Releases page**](https://github.com/jimdawdy-hub/codeplugger/releases).
+
+2. Extract the downloaded file anywhere you like (e.g. your Desktop or Documents folder)
+
+3. **Windows:** Open the extracted `CODEPLUGGER` folder and double-click **`CODEPLUGGER.exe`**. If Windows shows a blue "Windows protected your PC" box, see [the next section](#why-windows-smartscreen-warns--how-to-verify-downloads).
+
+   **macOS / Linux:** Open a terminal in the extracted folder and run `./CODEPLUGGER`
+
+4. A black window will appear while the server starts — your browser will open automatically to the app at `http://localhost:8000`
+
+5. **Leave the black window open while you use the app.** Closing it shuts down the server.
+
+### Why Windows SmartScreen warns & how to verify downloads
+
+Windows shows **"Windows protected your PC"** because the app is not
+code-signed: it has no paid publisher certificate, so Windows lists the
+publisher as unknown. The warning is not a virus detection.
+
+The packages are built by GitHub, not on someone's PC. The
+[build workflow](.github/workflows/build.yml) runs PyInstaller with
+[`CODEPLUGGER.spec`](CODEPLUGGER.spec) on the source in this repository. (One
+exception: the Intel macOS package of v0.3.0 was uploaded by the maintainer.)
+
+To check that your copy is the file that was published:
+
+1. Open PowerShell and run this (change the folder if you saved it elsewhere):
+
+   ```powershell
+   Get-FileHash "$HOME\Downloads\CODEPLUGGER-windows.zip" -Algorithm SHA256
+   ```
+
+2. Compare the `Hash` it prints with the `CODEPLUGGER-windows.zip` line in
+   `SHA256SUMS.txt`, attached to the [latest release](https://github.com/jimdawdy-hub/codeplugger/releases/latest).
+   Capital and small letters count as the same. Release v0.3.0 and older have no
+   `SHA256SUMS.txt`; GitHub shows the `sha256:` value beside each file instead.
+
+3. If they match, click **"More info"**, then **"Run anyway"**. If they do not
+   match, delete the file and download it again.
+
+A matching hash proves the file was not changed after it was published. If you
+would rather not run a prebuilt program at all, use [Docker](#install--docker) or
+[run it from source](#install--from-source-windows-step-by-step).
+
+---
+
+## Install — Docker
 
 ```bash
 docker run --rm -p 8000:8000 ghcr.io/jimdawdy-hub/codeplugger:latest
@@ -36,31 +115,6 @@ docker run --rm -p 8000:8000 codeplugger
 
 The image bundles the repeater database, so it works offline for analog
 searches. DMR repeater search still needs internet access to reach RadioID.
-
----
-
-## Install — Download the Package (Easiest)
-
-**No Python, no terminal, no setup. Just download and run.**
-
-1. Go to the [**Releases page**](https://github.com/jimdawdy-hub/codeplugger/releases) and download the file for your platform:
-
-   | Platform | File to download |
-   |---|---|
-   | Windows | `CODEPLUGGER-windows.zip` |
-   | macOS | `CODEPLUGGER-macos.tar.gz` |
-   | Linux | `CODEPLUGGER-linux.tar.gz` |
-
-2. Extract the downloaded file anywhere you like (e.g. your Desktop or Documents folder)
-
-3. **Windows:** Open the extracted `CODEPLUGGER` folder and double-click **`CODEPLUGGER.exe`**
-   **macOS / Linux:** Open a terminal in the extracted folder and run `./CODEPLUGGER`
-
-4. A black window will appear briefly while the server starts — your browser will open automatically to the app at `http://localhost:8000`
-
-5. **Leave the black window open while you use the app.** Closing it shuts down the server.
-
-> **Note:** Windows may show a "Windows protected your PC" warning the first time. Click **"More info"** then **"Run anyway"** — this appears because the app isn't code-signed yet.
 
 ---
 
@@ -298,7 +352,7 @@ pip install -r requirements-dev.txt
 python -m pytest tests/
 ```
 
-`tests/test_dm32_format.py` pins the CSV wire format the DM-32UV CPS expects:
+The tests never touch the network. `tests/test_dm32_format.py` pins the CSV wire format the DM-32UV CPS expects:
 column headers, accepted enum values, name length limits, and — most
 importantly — referential integrity between the files. The CPS reports no
 errors on a malformed import, it just drops what it cannot parse, so this is
@@ -327,7 +381,10 @@ web/
 └── static/index.html  — Single-page dark-themed UI
 
 tests/
-└── test_dm32_format.py — CSV wire-format conformance tests
+├── test_dm32_format.py — CSV wire-format conformance tests
+├── test_builder.py    — Codeplug assembly edge cases
+├── test_frontend.py   — Checks the page's inline JavaScript parses (needs node)
+└── …                  — API clients, repeater database, web endpoints
 
 main.py                — CLI entry point
 import_data.py         — Repeater database build tool
