@@ -315,12 +315,16 @@ def generate(req: GenerateRequest):
     if not req.initials or len(req.initials.strip()) < 2:
         raise HTTPException(status_code=400, detail="Initials required")
 
-    # Re-fetch repeaters by state only (mirrors search endpoint)
+    # Re-fetch repeaters by state only (mirrors search endpoint). With none
+    # selected there is nothing to fetch, so hotspot-only and analog-only
+    # codeplugs still generate when RadioID is unreachable.
     api_networks = _expand_networks(req.networks)
 
     seen: set[tuple] = set()
     all_repeaters: list[Repeater] = []
-    unique_states = list(dict.fromkeys(loc.state for loc in req.locations if loc.state))
+    unique_states = list(dict.fromkeys(
+        loc.state for loc in req.locations if loc.state
+    )) if req.selected_repeaters else []
 
     for state in unique_states:
         found = radioid.search_repeaters(
