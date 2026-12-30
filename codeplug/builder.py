@@ -10,6 +10,8 @@ lists needed for DM-32UV CSV import:
 """
 
 import re
+from typing import Callable
+
 from .models import Channel, Codeplug, CodeplugRequest, Contact, Repeater, RXGroup, Talkgroup, Zone
 from .defaults import (
     BM_HOTSPOT_TGS,
@@ -154,6 +156,28 @@ def make_hotspot_contact_name(tg_id: int) -> str:
     return f"HS {abbr} {tg_id}"[:MAX_NAME_LEN]
 
 
+def unique_contact_name(name: str, prefix: str, tg_id: int,
+                        taken: Callable[[str], bool]) -> str:
+    """
+    Return `name`, or one made from the ID if another talkgroup has it.
+
+    Channels find their talkgroup by contact name, so two talkgroups sharing
+    a name means the second transmits on the first: 'BM Alabam' -> 'BM 31017'.
+    """
+    if not taken(name):
+        return name
+    base = f"{prefix} {tg_id}"
+    if len(base) > MAX_NAME_LEN:
+        base = f"{prefix}{tg_id}"
+    name, counter = base[:MAX_NAME_LEN], 2
+    while taken(name):
+        # 'x2', not '2': a bare digit would read as part of the ID.
+        suffix = f"x{counter}"
+        name = base[:MAX_NAME_LEN - len(suffix)] + suffix
+        counter += 1
+    return name
+
+
 # ---------------------------------------------------------------------------
 # Main builder
 # ---------------------------------------------------------------------------
@@ -199,6 +223,41 @@ class CodeplugBuilder:
 
     # -----------------------------------------------------------------------
 
+    def _add_contact(self, name: str, tg_id: int) -> str:
+        """Register a talkgroup and return the name channels must use for it."""
+        name = unique_contact_name(
+            name, name.split()[0], tg_id,
+            lambda n: n in self._contacts and self._contacts[n].dmr_id != tg_id)
+        self._contacts.setdefault(name, Contact(
+            name=name,
+            dmr_id=tg_id,
+            call_type="Private Call" if tg_id in PRIVATE_CALL_TGS else "Group Call",
+        ))
+        return name
+
+    def _add_zones(self, base: str, channels: list[str]) -> None:
+        """
+        Add a zone, split into parts when it is more than the radio allows.
+
+        A channel in no zone cannot be selected, so none may be cut off. Every
+        part ends in the disconnect channel.
+        """
+        size = Codeplug.MAX_CHANNELS_PER_ZONE
+        parts = [channels]
+        if len(channels) > size:
+            tg_ids = {c.name: self._contacts[c.tx_contact].dmr_id for c in self._channels}
+            disconnect = next(n for n in channels if tg_ids[n] == 4000)
+            rest = [n for n in channels if n != disconnect]
+            parts = [rest[i:i + size - 1] + [disconnect]
+                     for i in range(0, len(rest), size - 1)]
+        for part in parts:
+            name, counter = base, 2
+            while name in self._zone_names:
+                name = base[:MAX_NAME_LEN - len(str(counter))] + str(counter)
+                counter += 1
+            self._zone_names.add(name)
+            self._zones.append(Zone(name=name, channels=part))
+
     def _process_repeater(self, rep: Repeater, use_freq: bool) -> None:
         """Build contacts, RX group, channels, and zone for one repeater."""
         prefix = network_prefix(rep.network)
@@ -208,22 +267,6 @@ class CodeplugBuilder:
 
         if not tgs:
             return  # Nothing to program
-
-        # --- Contacts ---
-        contact_names: list[str] = []
-        for tg in tgs:
-            # Prefer official BM name over RadioID description
-            bm_name = self.bm_talkgroups.get(tg.id, "")
-            desc = bm_name or tg.description
-            cname = make_contact_name(prefix, tg.id, desc)
-            if cname not in self._contacts:
-                self._contacts[cname] = Contact(
-                    name=cname,
-                    dmr_id=tg.id,
-                    call_type="Private Call" if tg.id in PRIVATE_CALL_TGS else "Group Call",
-                )
-            if cname not in contact_names:
-                contact_names.append(cname)
 
         zone_name = make_zone_name(rep.city, rep.rx_freq, rep.network, use_freq)
 
@@ -239,13 +282,14 @@ class CodeplugBuilder:
         # )
         # self._rx_groups.append(rx_group)
 
-        # --- Channels (one per talkgroup) ---
+        # --- Contacts and channels (one per talkgroup) ---
         channel_names: list[str] = []
         tg_ids_seen: set[int] = set()
         for tg in tgs:
+            # Prefer official BM name over RadioID description
             bm_name = self.bm_talkgroups.get(tg.id, "")
             desc = bm_name or tg.description
-            cname = make_contact_name(prefix, tg.id, desc)
+            cname = self._add_contact(make_contact_name(prefix, tg.id, desc), tg.id)
             ch_name = make_channel_name(rep.city, rep.rx_freq, tg.id, tg.timeslot, use_freq, desc)
 
             # Disambiguate duplicate channel names (shouldn't happen normally)
@@ -278,13 +322,8 @@ class CodeplugBuilder:
         # reflectors/talkgroups on both BrandMeister and DMR-MARC.
         DISCONNECT_TG = 4000
         if DISCONNECT_TG not in tg_ids_seen:
-            disc_cname = make_contact_name(prefix, DISCONNECT_TG, "Disconnect")
-            if disc_cname not in self._contacts:
-                self._contacts[disc_cname] = Contact(
-                    name=disc_cname,
-                    dmr_id=DISCONNECT_TG,
-                    call_type="Group Call",
-                )
+            disc_cname = self._add_contact(
+                make_contact_name(prefix, DISCONNECT_TG, "Disconnect"), DISCONNECT_TG)
             disc_ch_name = make_channel_name(rep.city, rep.rx_freq, DISCONNECT_TG, 2, use_freq, "Disconnect")
             # Disambiguate
             base = disc_ch_name
@@ -309,13 +348,7 @@ class CodeplugBuilder:
             channel_names.append(disc_ch_name)
 
         # --- Zone ---
-        base_zone = zone_name
-        z_counter = 2
-        while zone_name in self._zone_names:
-            zone_name = base_zone[:MAX_NAME_LEN - len(str(z_counter))] + str(z_counter)
-            z_counter += 1
-        self._zone_names.add(zone_name)
-        self._zones.append(Zone(name=zone_name, channels=channel_names[:64]))
+        self._add_zones(zone_name, channel_names)
 
     # -----------------------------------------------------------------------
 
@@ -329,13 +362,7 @@ class CodeplugBuilder:
         hs_tg_ids_seen: set[int] = set()
 
         for tg_id in self.req.hotspot_talkgroup_ids:
-            cname = make_hotspot_contact_name(tg_id)
-            if cname not in self._contacts:
-                self._contacts[cname] = Contact(
-                    name=cname,
-                    dmr_id=tg_id,
-                    call_type="Private Call" if tg_id in PRIVATE_CALL_TGS else "Group Call",
-                )
+            cname = self._add_contact(make_hotspot_contact_name(tg_id), tg_id)
             if cname not in contact_names:
                 contact_names.append(cname)
 
@@ -361,13 +388,8 @@ class CodeplugBuilder:
         # --- Hotspot disconnect channel (TG 4000) ---
         DISCONNECT_TG = 4000
         if DISCONNECT_TG not in hs_tg_ids_seen:
-            disc_cname = make_hotspot_contact_name(DISCONNECT_TG)
-            if disc_cname not in self._contacts:
-                self._contacts[disc_cname] = Contact(
-                    name=disc_cname,
-                    dmr_id=DISCONNECT_TG,
-                    call_type="Group Call",
-                )
+            disc_cname = self._add_contact(
+                make_hotspot_contact_name(DISCONNECT_TG), DISCONNECT_TG)
             disc_ch_name = disc_cname  # same naming convention
             if disc_ch_name not in self._channel_names:
                 self._channels.append(Channel(
@@ -391,5 +413,4 @@ class CodeplugBuilder:
 
         # hs_rx_group = RXGroup(name="Hotspot", contacts=contact_names[:32])
         # self._rx_groups.append(hs_rx_group)
-        self._zone_names.add("Hotspot")
-        self._zones.append(Zone(name="Hotspot", channels=channel_names[:64]))
+        self._add_zones("Hotspot", channel_names)

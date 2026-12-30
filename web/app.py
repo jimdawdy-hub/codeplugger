@@ -28,8 +28,8 @@ from typing import List
 from codeplug import radioid, csv_export, brandmeister
 from codeplug import repeater_db
 from codeplug import bm_talkgroups as bm_catalog_mod
-from codeplug.builder import CodeplugBuilder
-from codeplug.defaults import NETWORK_ALIASES, expand_networks
+from codeplug.builder import CodeplugBuilder, unique_contact_name
+from codeplug.defaults import NETWORK_ALIASES, PRIVATE_CALL_TGS, expand_networks
 from codeplug.models import Channel, CodeplugRequest, Contact, Repeater, Talkgroup, Zone
 
 # Load TG catalog and name map from CSV once at startup
@@ -37,6 +37,8 @@ _BM_CATALOG: dict = bm_catalog_mod.load_catalog()
 _BM_TG_NAMES: dict[int, str] = bm_catalog_mod.load_tg_names()
 
 app = FastAPI(title="CODEPLUGGER")
+
+MAX_DMR_ID = 2**24 - 1  # DMR IDs are 24 bits
 
 _expand_networks = expand_networks
 
@@ -415,7 +417,7 @@ def generate(req: GenerateRequest):
     codeplug = builder.build(repeaters)
 
     # --- Reorganize hotspot into per-category zones ---
-    # The builder created a single "Hotspot" zone; replace it with category zones.
+    # The builder created plain "Hotspot" zones; replace them with category zones.
     _tg_category: dict[int, str] = {
         tg["id"]: cat
         for cat, tgs in _BM_CATALOG.items()
@@ -428,11 +430,13 @@ def generate(req: GenerateRequest):
     # otherwise created on demand below when manual TGs are added.
     disc_ch_name: str | None = None
 
-    hotspot_zone = next((z for z in codeplug.zones if z.name == "Hotspot"), None)
-    if hotspot_zone:
-        codeplug.zones.remove(hotspot_zone)
+    hotspot_zones = [z for z in codeplug.zones if z.name.startswith("Hotspot")]
+    if hotspot_zones:
+        codeplug.zones = [z for z in codeplug.zones if z not in hotspot_zones]
+        # A large selection arrives in parts that each repeat the disconnect channel.
+        hotspot_channels = list(dict.fromkeys(n for z in hotspot_zones for n in z.channels))
 
-        for ch_name in hotspot_zone.channels:
+        for ch_name in hotspot_channels:
             ch = next((c for c in codeplug.channels if c.name == ch_name), None)
             if ch and _contact_to_tgid.get(ch.tx_contact) == 4000:
                 disc_ch_name = ch_name
@@ -440,7 +444,7 @@ def generate(req: GenerateRequest):
 
         # Group content channels by category (excluding disconnect)
         hs_cat_channels: dict[str, list[str]] = {}
-        for ch_name in hotspot_zone.channels:
+        for ch_name in hotspot_channels:
             if ch_name == disc_ch_name:
                 continue
             ch = next((c for c in codeplug.channels if c.name == ch_name), None)
@@ -467,20 +471,24 @@ def generate(req: GenerateRequest):
 
     # Inject manually entered hotspot talkgroups into "HS Manual TGs"
     if req.manual_hotspot_tgs:
-        existing_contact_names = {c.name for c in codeplug.contacts}
-        existing_channel_names = {c.name for c in codeplug.channels}
+        contact_ids = {c.name: c.dmr_id for c in codeplug.contacts}
+        channel_contacts = {c.name: c.tx_contact for c in codeplug.channels}
         new_channels: list[str] = []
 
-        for mtg in req.manual_hotspot_tgs:
-            name = mtg.name.replace("|", "").replace(",", "").strip()[:12]
-            if not name or mtg.tg_id < 1:
-                continue
-            if name not in existing_contact_names:
+        def add_hotspot_tg(name: str, tg_id: int) -> str:
+            """Add a contact and its same-named hotspot channel; return the name."""
+            name = unique_contact_name(
+                name, "HS", tg_id,
+                lambda n: contact_ids.get(n, tg_id) != tg_id
+                or channel_contacts.get(n, n) != n)  # a repeater's channel
+            if name not in contact_ids:
+                contact_ids[name] = tg_id
                 codeplug.contacts.append(Contact(
-                    name=name, dmr_id=mtg.tg_id, call_type="Group Call"
+                    name=name, dmr_id=tg_id,
+                    call_type="Private Call" if tg_id in PRIVATE_CALL_TGS else "Group Call",
                 ))
-                existing_contact_names.add(name)
-            if name not in existing_channel_names:
+            if name not in channel_contacts:
+                channel_contacts[name] = name
                 codeplug.channels.append(Channel(
                     name=name,
                     channel_type="Digital",
@@ -494,32 +502,25 @@ def generate(req: GenerateRequest):
                     tx_admit="Allow TX",
                     dmr_id=req.callsign,
                 ))
-                existing_channel_names.add(name)
+            return name
+
+        for mtg in req.manual_hotspot_tgs:
+            name = mtg.name.replace("|", "").replace(",", "").strip()[:12]
+            if not name or mtg.tg_id < 1:
+                continue
+            if mtg.tg_id > MAX_DMR_ID:
+                raise HTTPException(status_code=400, detail=(
+                    f"Talkgroup ID {mtg.tg_id} is too large (the highest is {MAX_DMR_ID})"))
+            count = len(codeplug.channels)
+            name = add_hotspot_tg(name, mtg.tg_id)
+            if len(codeplug.channels) > count:
                 new_channels.append(name)
 
         if new_channels:
             # Manual zone always ends with disconnect — create one if the
             # builder didn't (case: manual TGs only, no catalog TGs selected).
             if not disc_ch_name:
-                disc_ch_name = "HS Disc"
-                if disc_ch_name not in {c.name for c in codeplug.contacts}:
-                    codeplug.contacts.append(Contact(
-                        name=disc_ch_name, dmr_id=4000, call_type="Group Call"
-                    ))
-                if disc_ch_name not in {c.name for c in codeplug.channels}:
-                    codeplug.channels.append(Channel(
-                        name=disc_ch_name,
-                        channel_type="Digital",
-                        rx_freq=req.hotspot_freq,
-                        tx_freq=req.hotspot_freq,
-                        color_code=1,
-                        timeslot=2,
-                        tx_contact=disc_ch_name,
-                        rx_group="None",
-                        power="Low",
-                        tx_admit="Allow TX",
-                        dmr_id=req.callsign,
-                    ))
+                disc_ch_name = add_hotspot_tg("HS Disc", 4000)
 
             for page_idx, offset in enumerate(range(0, len(new_channels), 63)):
                 page = new_channels[offset:offset + 63] + [disc_ch_name]
