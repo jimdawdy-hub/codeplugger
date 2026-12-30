@@ -451,7 +451,7 @@ def generate(req: GenerateRequest):
 
     # Inject manually entered hotspot talkgroups into "HS Manual TGs"
     if req.manual_hotspot_tgs:
-        existing_contact_names = {c.name for c in codeplug.contacts}
+        contact_ids = {c.name: c.dmr_id for c in codeplug.contacts}
         existing_channel_names = {c.name for c in codeplug.channels}
         new_channels: list[str] = []
 
@@ -459,11 +459,14 @@ def generate(req: GenerateRequest):
             name = mtg.name.replace("|", "").replace(",", "").strip()[:12]
             if not name or mtg.tg_id < 1:
                 continue
-            if name not in existing_contact_names:
+            # A name already used by another talkgroup would key up the wrong one.
+            if contact_ids.get(name, mtg.tg_id) != mtg.tg_id:
+                name = f"HS {mtg.tg_id}"
+            if name not in contact_ids:
                 codeplug.contacts.append(Contact(
                     name=name, dmr_id=mtg.tg_id, call_type="Group Call"
                 ))
-                existing_contact_names.add(name)
+                contact_ids[name] = mtg.tg_id
             if name not in existing_channel_names:
                 codeplug.channels.append(Channel(
                     name=name,

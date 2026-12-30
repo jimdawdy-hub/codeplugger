@@ -199,6 +199,27 @@ class CodeplugBuilder:
 
     # -----------------------------------------------------------------------
 
+    def _add_contact(self, name: str, tg_id: int) -> str:
+        """
+        Register a talkgroup and return the name channels must use for it.
+
+        Channels find their talkgroup by contact name, so a shortened name that
+        already belongs to another talkgroup gives way to the ID: 'BM 31017'.
+        """
+        def taken() -> bool:
+            return name in self._contacts and self._contacts[name].dmr_id != tg_id
+
+        if taken():
+            name = f"{name.split()[0]} {tg_id}"
+        while taken():
+            name += "x"
+        self._contacts.setdefault(name, Contact(
+            name=name,
+            dmr_id=tg_id,
+            call_type="Private Call" if tg_id in PRIVATE_CALL_TGS else "Group Call",
+        ))
+        return name
+
     def _process_repeater(self, rep: Repeater, use_freq: bool) -> None:
         """Build contacts, RX group, channels, and zone for one repeater."""
         prefix = network_prefix(rep.network)
@@ -215,13 +236,7 @@ class CodeplugBuilder:
             # Prefer official BM name over RadioID description
             bm_name = self.bm_talkgroups.get(tg.id, "")
             desc = bm_name or tg.description
-            cname = make_contact_name(prefix, tg.id, desc)
-            if cname not in self._contacts:
-                self._contacts[cname] = Contact(
-                    name=cname,
-                    dmr_id=tg.id,
-                    call_type="Private Call" if tg.id in PRIVATE_CALL_TGS else "Group Call",
-                )
+            cname = self._add_contact(make_contact_name(prefix, tg.id, desc), tg.id)
             if cname not in contact_names:
                 contact_names.append(cname)
 
@@ -245,7 +260,7 @@ class CodeplugBuilder:
         for tg in tgs:
             bm_name = self.bm_talkgroups.get(tg.id, "")
             desc = bm_name or tg.description
-            cname = make_contact_name(prefix, tg.id, desc)
+            cname = self._add_contact(make_contact_name(prefix, tg.id, desc), tg.id)
             ch_name = make_channel_name(rep.city, rep.rx_freq, tg.id, tg.timeslot, use_freq, desc)
 
             # Disambiguate duplicate channel names (shouldn't happen normally)
@@ -278,13 +293,8 @@ class CodeplugBuilder:
         # reflectors/talkgroups on both BrandMeister and DMR-MARC.
         DISCONNECT_TG = 4000
         if DISCONNECT_TG not in tg_ids_seen:
-            disc_cname = make_contact_name(prefix, DISCONNECT_TG, "Disconnect")
-            if disc_cname not in self._contacts:
-                self._contacts[disc_cname] = Contact(
-                    name=disc_cname,
-                    dmr_id=DISCONNECT_TG,
-                    call_type="Group Call",
-                )
+            disc_cname = self._add_contact(
+                make_contact_name(prefix, DISCONNECT_TG, "Disconnect"), DISCONNECT_TG)
             disc_ch_name = make_channel_name(rep.city, rep.rx_freq, DISCONNECT_TG, 2, use_freq, "Disconnect")
             # Disambiguate
             base = disc_ch_name
@@ -329,13 +339,7 @@ class CodeplugBuilder:
         hs_tg_ids_seen: set[int] = set()
 
         for tg_id in self.req.hotspot_talkgroup_ids:
-            cname = make_hotspot_contact_name(tg_id)
-            if cname not in self._contacts:
-                self._contacts[cname] = Contact(
-                    name=cname,
-                    dmr_id=tg_id,
-                    call_type="Private Call" if tg_id in PRIVATE_CALL_TGS else "Group Call",
-                )
+            cname = self._add_contact(make_hotspot_contact_name(tg_id), tg_id)
             if cname not in contact_names:
                 contact_names.append(cname)
 
@@ -361,13 +365,8 @@ class CodeplugBuilder:
         # --- Hotspot disconnect channel (TG 4000) ---
         DISCONNECT_TG = 4000
         if DISCONNECT_TG not in hs_tg_ids_seen:
-            disc_cname = make_hotspot_contact_name(DISCONNECT_TG)
-            if disc_cname not in self._contacts:
-                self._contacts[disc_cname] = Contact(
-                    name=disc_cname,
-                    dmr_id=DISCONNECT_TG,
-                    call_type="Group Call",
-                )
+            disc_cname = self._add_contact(
+                make_hotspot_contact_name(DISCONNECT_TG), DISCONNECT_TG)
             disc_ch_name = disc_cname  # same naming convention
             if disc_ch_name not in self._channel_names:
                 self._channels.append(Channel(
