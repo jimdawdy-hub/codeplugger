@@ -10,6 +10,8 @@ lists needed for DM-32UV CSV import:
 """
 
 import re
+from typing import Callable
+
 from .models import Channel, Codeplug, CodeplugRequest, Contact, Repeater, RXGroup, Talkgroup, Zone
 from .defaults import (
     BM_HOTSPOT_TGS,
@@ -154,6 +156,28 @@ def make_hotspot_contact_name(tg_id: int) -> str:
     return f"HS {abbr} {tg_id}"[:MAX_NAME_LEN]
 
 
+def unique_contact_name(name: str, prefix: str, tg_id: int,
+                        taken: Callable[[str], bool]) -> str:
+    """
+    Return `name`, or one made from the ID if another talkgroup has it.
+
+    Channels find their talkgroup by contact name, so two talkgroups sharing
+    a name means the second transmits on the first: 'BM Alabam' -> 'BM 31017'.
+    """
+    if not taken(name):
+        return name
+    base = f"{prefix} {tg_id}"
+    if len(base) > MAX_NAME_LEN:
+        base = f"{prefix}{tg_id}"
+    name, counter = base[:MAX_NAME_LEN], 2
+    while taken(name):
+        # 'x2', not '2': a bare digit would read as part of the ID.
+        suffix = f"x{counter}"
+        name = base[:MAX_NAME_LEN - len(suffix)] + suffix
+        counter += 1
+    return name
+
+
 # ---------------------------------------------------------------------------
 # Main builder
 # ---------------------------------------------------------------------------
@@ -200,19 +224,10 @@ class CodeplugBuilder:
     # -----------------------------------------------------------------------
 
     def _add_contact(self, name: str, tg_id: int) -> str:
-        """
-        Register a talkgroup and return the name channels must use for it.
-
-        Channels find their talkgroup by contact name, so a shortened name that
-        already belongs to another talkgroup gives way to the ID: 'BM 31017'.
-        """
-        def taken() -> bool:
-            return name in self._contacts and self._contacts[name].dmr_id != tg_id
-
-        if taken():
-            name = f"{name.split()[0]} {tg_id}"
-        while taken():
-            name += "x"
+        """Register a talkgroup and return the name channels must use for it."""
+        name = unique_contact_name(
+            name, name.split()[0], tg_id,
+            lambda n: n in self._contacts and self._contacts[n].dmr_id != tg_id)
         self._contacts.setdefault(name, Contact(
             name=name,
             dmr_id=tg_id,
@@ -230,16 +245,6 @@ class CodeplugBuilder:
         if not tgs:
             return  # Nothing to program
 
-        # --- Contacts ---
-        contact_names: list[str] = []
-        for tg in tgs:
-            # Prefer official BM name over RadioID description
-            bm_name = self.bm_talkgroups.get(tg.id, "")
-            desc = bm_name or tg.description
-            cname = self._add_contact(make_contact_name(prefix, tg.id, desc), tg.id)
-            if cname not in contact_names:
-                contact_names.append(cname)
-
         zone_name = make_zone_name(rep.city, rep.rx_freq, rep.network, use_freq)
 
         # --- RX Group (one per repeater, one contact per talkgroup) ---
@@ -254,10 +259,11 @@ class CodeplugBuilder:
         # )
         # self._rx_groups.append(rx_group)
 
-        # --- Channels (one per talkgroup) ---
+        # --- Contacts and channels (one per talkgroup) ---
         channel_names: list[str] = []
         tg_ids_seen: set[int] = set()
         for tg in tgs:
+            # Prefer official BM name over RadioID description
             bm_name = self.bm_talkgroups.get(tg.id, "")
             desc = bm_name or tg.description
             cname = self._add_contact(make_contact_name(prefix, tg.id, desc), tg.id)
