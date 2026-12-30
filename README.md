@@ -428,4 +428,6 @@ CODEPLUGGER would not exist without the work of the amateur radio community:
 
 ---
 
+If CODEPLUGGER saved you some time, you can [buy me a coffee](https://buymeacoffee.com/jimdawdy). It is free either way.
+
 *Not affiliated with Baofeng, BrandMeister, RadioID.net, or RepeaterBook.*

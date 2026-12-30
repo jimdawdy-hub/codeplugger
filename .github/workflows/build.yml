@@ -160,6 +160,8 @@ jobs:
             no channel binds and the radio shows `Null Ch.` for everything.
 
             > **Alpha software** — see the Discussions tab before using.
+
+            If CODEPLUGGER saved you some time, you can [buy me a coffee](https://buymeacoffee.com/jimdawdy).
           draft: false
           # Published as a full release, not a prerelease: GitHub never marks a
           # prerelease as "Latest", which would leave an older buggy build sitting
