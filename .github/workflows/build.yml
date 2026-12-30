@@ -6,6 +6,9 @@ on:
       - "v*"          # trigger on version tags: v0.1.0, v1.0.0, etc.
   workflow_dispatch:  # allow manual trigger from GitHub Actions tab
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build — ${{ matrix.os }}
