@@ -15,7 +15,7 @@ Both a **CLI tool** and a **web interface** (CODEPLUGGER) are fully working.
 
 - **Python**: Must use `python3.12` — the system `python3` is 3.14 and lacks the
   required packages. Run everything as `python3.12`.
-- **Install deps**: `pip3 install -r requirements.txt`
+- **Install deps**: `pip3 install -r requirements-dev.txt` (adds `pytest`, and `pdfplumber` for `import_data.py`)
 - **Key deps**: `httpx`, `fastapi`, `uvicorn`, `pdfplumber`
 
 ---

@@ -1,2 +1,4 @@
 -r requirements.txt
+# For import_data.py. The app itself never reads PDFs, so it is not shipped.
+pdfplumber==0.11.11
 pytest==9.1.1
