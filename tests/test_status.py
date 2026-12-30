@@ -27,6 +27,9 @@ def test_snapshot_date_is_the_last_import_not_the_file_date(tmp_path):
             conn, source="test", callsign=callsign, rx_freq=146.0, tx_freq=146.6)
         conn.execute("UPDATE repeaters SET imported_at = ? WHERE callsign = ?",
                      (imported_at, callsign))
+    # Not an analog repeater, so neither counted nor dated.
+    repeater_db.insert_repeater(
+        conn, source="test", callsign="C", rx_freq=146.0, tx_freq=146.6, mode="DMR")
     conn.commit()
     conn.close()
     os.utime(path)
@@ -49,3 +52,9 @@ def test_talkgroup_snapshot_date_moves_with_the_csv():
         "Talkgroups BrandMeister.csv changed: set SNAPSHOT_DATE in "
         "codeplug/bm_talkgroups.py to the day of the new copy, then update this pair."
     )
+
+
+def test_missing_talkgroup_csv_has_no_date(monkeypatch):
+    monkeypatch.setattr("web.app._BM_TG_NAMES", {})
+    assert TestClient(app).get("/api/status").json()["talkgroups"] == {
+        "count": 0, "updated": None}

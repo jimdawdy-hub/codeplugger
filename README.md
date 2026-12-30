@@ -55,6 +55,8 @@ Do not skip step 1. Without it, every channel shows as `Null Ch.` on the radio.
 
    **macOS / Linux:** Open a terminal in the extracted folder and run `./CODEPLUGGER`
 
+   **macOS only:** if macOS blocks the app because it is not signed, run `xattr -dr com.apple.quarantine .` in that folder and try again, or choose **Open Anyway** in System Settings → Privacy & Security.
+
 4. A black window will appear while the server starts — your browser will open automatically to the app at `http://localhost:8000`
 
 5. **Leave the black window open while you use the app.** Closing it shuts down the server.

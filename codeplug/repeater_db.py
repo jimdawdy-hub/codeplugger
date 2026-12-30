@@ -185,7 +185,8 @@ def get_stats(conn: sqlite3.Connection) -> dict:
 
 def get_snapshot(db_path: pathlib.Path = DB_PATH) -> dict:
     """
-    Return {"count", "updated"}: how many repeaters, and the UTC day of the last import.
+    Return {"count", "updated"}: how many analog (FM) repeaters, and the UTC
+    day of their last import.
 
     The day comes from imported_at because the file's own mtime is reset by git,
     PyInstaller and Docker, which would make old data look new.
@@ -195,7 +196,7 @@ def get_snapshot(db_path: pathlib.Path = DB_PATH) -> dict:
     conn = get_connection(db_path)
     try:
         count, updated = conn.execute(
-            "SELECT COUNT(*), date(MAX(imported_at)) FROM repeaters"
+            "SELECT COUNT(*), date(MAX(imported_at)) FROM repeaters WHERE mode = 'FM'"
         ).fetchone()
     finally:
         conn.close()

@@ -1389,10 +1389,12 @@
     // -------------------------------------------------------------------------
     function describeSnapshot(snapshot, noun) {
       if (!snapshot.count) return `no ${noun}`;
+      const total = `${snapshot.count.toLocaleString()} ${noun}`;
+      if (!snapshot.updated) return total;
       // The date is a plain UTC day; format it as UTC so it never shifts by one.
       const day = new Date(snapshot.updated).toLocaleDateString(undefined,
         { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
-      return `${snapshot.count.toLocaleString()} ${noun} (${day})`;
+      return `${total} (${day})`;
     }
 
     async function loadDataStatus() {

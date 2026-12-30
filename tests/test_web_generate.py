@@ -102,8 +102,10 @@ def test_web_generate_dmr_id_referential_integrity(client):
         )
 
 
-def test_web_generate_hotspot_only(client):
+def test_web_generate_hotspot_only(client, monkeypatch):
     """Users with only a hotspot (no repeaters selected) should get a valid codeplug."""
+    # Even with a key set, BrandMeister has nothing to add; conftest fails any call.
+    monkeypatch.setenv("BM_API_KEY", "key")
     req_data = {
         "dmr_id": 3179879,
         "callsign": "KQ9I",

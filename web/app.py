@@ -158,7 +158,7 @@ def status():
         "repeater_db": repeater_db.get_snapshot(),
         "talkgroups": {
             "count": len(_BM_TG_NAMES),
-            "updated": bm_catalog_mod.SNAPSHOT_DATE,
+            "updated": bm_catalog_mod.SNAPSHOT_DATE if _BM_TG_NAMES else None,
         },
     }
 
@@ -363,7 +363,7 @@ def generate(req: GenerateRequest):
     bm_talkgroups: dict[int, str] = dict(_BM_TG_NAMES)  # CSV names
     bm_key = brandmeister._load_api_key()
     bm_index: dict = {}
-    if bm_key:
+    if bm_key and repeaters:  # both calls only improve repeater channels
         # Merge API names (API wins for any overlap, but CSV covers most)
         api_names = brandmeister.get_all_talkgroups(bm_key)
         bm_talkgroups.update(api_names)
