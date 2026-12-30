@@ -4,8 +4,10 @@ RadioID.net REST API client.
 Docs: https://radioid.net/api/
 """
 
+import re
+
 import httpx
-from .models import Repeater, Talkgroup
+from .models import Repeater, Talkgroup, in_ham_band
 
 
 BASE_URL = "https://radioid.net/api"
@@ -61,6 +63,7 @@ def search_repeaters(
     city: str = "",
     country: str = "United States",
     networks: list[str] | None = None,
+    skipped: list[str] | None = None,
 ) -> list[Repeater]:
     """
     Return a list of on-air DMR repeaters matching the given filters.
@@ -68,6 +71,9 @@ def search_repeaters(
     RadioID does not have a radius search, so we filter by state/city and
     optionally restrict to specific networks.  The caller applies further
     distance-based sorting if needed.
+
+    Repeaters without a usable transmit frequency are left out. Pass a list as
+    `skipped` to have a line about each one added to it.
     """
     params: dict = {"country": country}
     if state:
@@ -89,7 +95,9 @@ def search_repeaters(
             if net.lower() not in network_set:
                 continue
 
-        repeaters.append(_parse_repeater(r))
+        repeater = _parse_repeater(r, skipped if skipped is not None else [])
+        if repeater:
+            repeaters.append(repeater)
 
     return repeaters
 
@@ -98,14 +106,22 @@ def get_repeater_by_id(locator_id: int) -> Repeater | None:
     """Return a single repeater by its RadioID locator ID."""
     data = _get("/dmr/repeater/", {"id": locator_id})
     results = data.get("results", [])
-    return _parse_repeater(results[0]) if results else None
+    return _parse_repeater(results[0], []) if results else None
 
 
 # ---------------------------------------------------------------------------
 # Parsing helpers
 # ---------------------------------------------------------------------------
 
-def _parse_repeater(r: dict) -> Repeater:
+def _parse_offset(raw) -> float | None:
+    """Read '+5.000', '-0.600', '+ 5.000' or '+5 MHZ'. None if there is no number."""
+    match = re.fullmatch(r"([+-]?)\s*(\d+(?:\.\d*)?|\.\d+)\s*[a-z]*",
+                         str(raw).strip(), re.IGNORECASE)
+    return float(match[1] + match[2]) if match else None
+
+
+def _parse_repeater(r: dict, skipped: list[str]) -> Repeater | None:
+    """Return the repeater, or None (and the reason in `skipped`) if transmitting is unsafe."""
     talkgroups = [
         Talkgroup(
             id=int(tg["talkgroup"]),
@@ -117,15 +133,13 @@ def _parse_repeater(r: dict) -> Repeater:
     ]
 
     freq = float(r.get("frequency", 0))
-    offset_str = str(r.get("offset", "+5.000")).strip()
+    label = f"{r.get('callsign', '')} {freq}"
+    offset = _parse_offset(r.get("offset"))
+    if offset is None:
+        skipped.append(f"{label}: transmit offset not listed")
+        return None
 
-    # Parse offset: "+5.000" or "-0.600" etc.
-    try:
-        offset = float(offset_str)
-    except ValueError:
-        offset = 5.0
-
-    return Repeater(
+    repeater = Repeater(
         callsign=r.get("callsign", ""),
         city=r.get("city", ""),
         state=r.get("state", ""),
@@ -138,3 +152,8 @@ def _parse_repeater(r: dict) -> Repeater:
         talkgroups=talkgroups,
         locator=r.get("locator"),
     )
+    if not (in_ham_band(repeater.rx_freq) and in_ham_band(repeater.tx_freq)):
+        skipped.append(f"{label}: receive {freq} / transmit {repeater.tx_freq} MHz "
+                       "is outside the 2 m and 70 cm ham bands")
+        return None
+    return repeater

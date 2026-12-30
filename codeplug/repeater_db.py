@@ -13,6 +13,7 @@ import pathlib
 from dataclasses import dataclass
 from typing import Optional
 
+from .models import in_ham_band
 from .paths import ROOT
 DB_PATH = ROOT / "data" / "repeaters.db"
 
@@ -143,7 +144,7 @@ def search_analog(
     min_freq: float = 144.0,
     max_freq: float = 450.0,
 ) -> list[RepeaterRecord]:
-    """Return FM repeaters matching state/city, in 2m/70cm bands only."""
+    """Return FM repeaters matching state/city that receive and transmit in the 2m/70cm bands."""
     clauses = [
         "mode = 'FM'",
         "rx_freq >= ?",
@@ -161,7 +162,7 @@ def search_analog(
 
     sql = f"SELECT * FROM repeaters WHERE {' AND '.join(clauses)} ORDER BY state, city, rx_freq"
     rows = conn.execute(sql, params).fetchall()
-    return [_row_to_record(r) for r in rows]
+    return [_row_to_record(r) for r in rows if in_ham_band(r["tx_freq"])]
 
 
 def get_stats(conn: sqlite3.Connection) -> dict:
