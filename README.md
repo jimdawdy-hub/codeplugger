@@ -249,7 +249,7 @@ You only have to do Steps 1–3 *once*. To use the app again on another day:
 1. Enter your **DMR ID** — your callsign and name are filled in automatically
 2. Pick one or more **states** to search
 3. Choose which **networks** you care about (BrandMeister, DMR-MARC, Tristate)
-4. The app searches RadioID and shows you every DMR repeater in those states — check/uncheck to include or exclude. A green ✓BM badge means the repeater is verified on the BrandMeister network.
+4. The app searches RadioID and shows you every DMR repeater in those states — check/uncheck to include or exclude. A green ✓BM badge means the repeater is verified on the BrandMeister network. Repeaters that RadioID lists without a usable 2 m or 70 cm transmit frequency are left out and named below the list.
 5. Click **Search Analog Repeaters** to add FM repeaters from the bundled database (16,000+ across all 50 states). They'll be grouped into zones by state and band — for example "IL 2m Analog", "IN 70cm Analog".
 6. Pick **hotspot talkgroups** from the catalog (1,700+ TGs grouped by Wide Area, US States, Countries, Language, Activity, etc.) — each category has a "Select All" checkbox
 7. Set TX power and hotspot frequency

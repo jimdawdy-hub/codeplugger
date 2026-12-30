@@ -703,6 +703,10 @@
                 <tbody id="repeaterTbody"></tbody>
               </table>
             </div>
+            <details id="repSkipped" class="muted hidden">
+              <summary></summary>
+              <p style="white-space:pre-line"></p>
+            </details>
           </div>
           <div id="searchError" class="error hidden"></div>
         </div>
@@ -1001,6 +1005,11 @@
         });
         repeaterData = data.repeaters || [];
         renderRepeaters();
+        const skipped = data.skipped || [];
+        qs('#repSkipped summary').textContent =
+          `${skipped.length} left out: no usable transmit frequency on RadioID`;
+        qs('#repSkipped p').textContent = skipped.join('\n');
+        qs('#repSkipped').classList.toggle('hidden', !skipped.length);
         show(qs('#repeaterResults'));
       } catch (e) {
         setError('searchError', e || 'Search failed');

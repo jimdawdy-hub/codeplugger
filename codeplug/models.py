@@ -1,6 +1,13 @@
 from dataclasses import dataclass, field
 from typing import Optional
 
+# Ham bands the radio covers, in MHz, at their widest (some countries have less).
+HAM_BANDS = ((144.0, 148.0), (420.0, 450.0))
+
+
+def in_ham_band(mhz: float) -> bool:
+    return any(low <= mhz <= high for low, high in HAM_BANDS)
+
 
 @dataclass
 class Talkgroup:

@@ -34,11 +34,40 @@ def test_repeater_record_is_parsed_into_typed_fields(mock_http):
 
 
 @pytest.mark.parametrize("offset,tx_freq", [
-    ("+5.000", 447.0), ("-5.000", 437.0), (" -0.600 ", 441.4), (5, 447.0), ("n/a", 447.0),
+    ("+5.000", 447.0), ("-5.000", 437.0), (" -0.600 ", 441.4), (5, 447.0), ("0", 442.0),
+    ("+5 MHZ", 447.0), ("+5 mzh", 447.0), ("+ 5.000", 447.0),  # as found on RadioID
 ])
 def test_offset_formats(mock_http, offset, tx_freq):
     mock_http(radioid, respond({**RECORD, "frequency": "442.0", "offset": offset}))
     assert radioid.search_repeaters()[0].tx_freq == tx_freq
+
+
+@pytest.mark.parametrize("offset", ["n/a", "", "-", None, "nan", "5-6"])
+def test_repeater_with_unknown_offset_is_skipped_not_guessed(mock_http, offset):
+    mock_http(radioid, respond({**RECORD, "offset": offset}, {**RECORD, "callsign": "GOOD"}))
+    skipped = []
+    assert [r.callsign for r in radioid.search_repeaters(skipped=skipped)] == ["GOOD"]
+    assert skipped == ["W9XYZ 442.0625: transmit offset not listed"]
+
+
+@pytest.mark.parametrize("frequency,offset", [
+    ("145.37", "-6.000"),     # transmits on 139.37
+    ("446.0", "+5.000"),      # transmits on 451
+    ("442.0", "+600 kHz"),    # the unit is not converted, so this is no 0.6
+    ("142.825", "+5.000"),    # transmits in band, but receives outside it
+    ("927.0125", "-25.000"),  # a band the radio does not have
+    ("0", "+5.000"),
+])
+def test_repeater_outside_the_radios_ham_bands_is_skipped(mock_http, frequency, offset):
+    mock_http(radioid, respond({**RECORD, "frequency": frequency, "offset": offset}))
+    skipped = []
+    assert radioid.search_repeaters(skipped=skipped) == []
+    assert len(skipped) == 1 and "outside the 2 m and 70 cm ham bands" in skipped[0]
+
+
+def test_cross_band_repeater_is_kept(mock_http):
+    mock_http(radioid, respond({**RECORD, "frequency": "443.5", "offset": "-297.4"}))
+    assert radioid.search_repeaters()[0].tx_freq == 146.1
 
 
 def test_search_keeps_on_air_repeaters_of_the_requested_networks(mock_http):

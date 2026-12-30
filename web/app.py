@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List
 
+from codeplug.models import in_ham_band
 from codeplug import radioid, csv_export, brandmeister
 from codeplug import repeater_db
 from codeplug import bm_talkgroups as bm_catalog_mod
@@ -88,6 +89,7 @@ class RepeaterInfo(BaseModel):
 
 class SearchRepeatersResponse(BaseModel):
     repeaters: List[RepeaterInfo]
+    skipped: List[str] = []  # one line per repeater left out, with the reason
 
 
 class ManualTG(BaseModel):
@@ -273,11 +275,12 @@ def search_repeaters(req: SearchRepeatersRequest):
     # Deduplicate by (callsign, rx_freq) — same trustee can have multiple repeaters
     seen: set[tuple] = set()
     all_repeaters: list[Repeater] = []
+    skipped: list[str] = []
     unique_states = list(dict.fromkeys(loc.state for loc in req.locations if loc.state))
 
     for state in unique_states:
         found = radioid.search_repeaters(
-            state=state, country=req.country, networks=api_networks
+            state=state, country=req.country, networks=api_networks, skipped=skipped
         )
         for r in found:
             key = (r.callsign.upper(), round(r.rx_freq, 4))
@@ -319,13 +322,18 @@ def search_repeaters(req: SearchRepeatersRequest):
             selected=True,
         ))
 
-    return {"repeaters": result}
+    return {"repeaters": result, "skipped": skipped}
 
 
 @app.post("/api/generate")
 def generate(req: GenerateRequest):
     if not req.initials or len(req.initials.strip()) < 2:
         raise HTTPException(status_code=400, detail="Initials required")
+    for ar in req.selected_analog:
+        if not (in_ham_band(ar.rx_freq) and in_ham_band(ar.tx_freq)):
+            raise HTTPException(status_code=400, detail=(
+                f"{ar.name}: receive {ar.rx_freq} / transmit {ar.tx_freq} MHz "
+                "is outside the 2 m and 70 cm ham bands"))
 
     # Re-fetch repeaters by state only (mirrors search endpoint). With none
     # selected there is nothing to fetch, so hotspot-only and analog-only

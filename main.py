@@ -107,6 +107,8 @@ def main():
     seen_callsigns: set[str] = set()
     state_searched: set[str] = set()
 
+    skipped: list[str] = []
+
     # --- Pass 1: city searches ---
     for city, state in locations:
         print(f"\nSearching for repeaters in {city}, {state}...")
@@ -115,6 +117,7 @@ def main():
             city=city,
             country=args.country,
             networks=api_networks,
+            skipped=skipped,
         )
         added = 0
         for r in found:
@@ -133,6 +136,7 @@ def main():
                 state=state,
                 country=args.country,
                 networks=api_networks,
+                skipped=skipped,
             )
             state_searched.add(state)
             added = 0
@@ -142,6 +146,11 @@ def main():
                     seen_callsigns.add(r.callsign)
                     added += 1
             print(f"  Added {added} state-wide repeater(s) for {state}")
+
+    if skipped:
+        print("\nLeft out, no usable transmit frequency:")
+        for line in dict.fromkeys(skipped):  # both passes can find the same one
+            print(f"  {line}")
 
     # --- Assemble final list, applying per-state caps ---
     repeaters: list[Repeater] = []
