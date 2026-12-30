@@ -24,7 +24,7 @@ from typing import Optional
 
 from .repeater_db import get_connection, DB_PATH
 
-_UA = "CODEPLUGGER/1.0 (codeplugger.radio, kq9i@arrl.net)"
+_UA = "CODEPLUGGER/1.0 (https://github.com/jimdawdy-hub/codeplugger, kq9i@arrl.net)"
 _BASE = "https://hearham.com"
 _DELAY = 0.6  # seconds between requests — be polite
 
