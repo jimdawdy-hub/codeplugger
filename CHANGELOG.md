@@ -1,5 +1,42 @@
 # DMR Codeplug Generator — Development Changelog
 
+## v0.4.0 — 2026-12-30
+
+**If you made a codeplug with v0.3.0 or earlier, generate and import it again.**
+Some of its channels may transmit on the wrong talkgroup or the wrong frequency.
+
+### Fixed: what the radio transmits
+- Two talkgroups whose names shortened to the same text shared one contact, so the
+  second channel transmitted on the first talkgroup. The second is now named by its
+  ID, as in `BM 31017`. On a hotspot, the second talkgroup used to be left out. (#14)
+- An unreadable RadioID offset was assumed to be +5 MHz. Offsets such as `+5 MHZ` are
+  now read properly, and a repeater with no offset is left out. (#15)
+- Repeaters that receive or transmit outside 144-148 and 420-450 MHz are left out, and
+  the page and the command line say which RadioID ones and why. This also removes
+  222 MHz and 900 MHz repeaters, which the radio does not cover. (#15)
+- Editing the DMR ID clears the callsign, so a codeplug cannot pair a new ID with the
+  old callsign. (#15)
+
+### Fixed: other
+- Zones with more than 64 channels are split, each part ending in Disconnect. The
+  extra channels used to be in no zone and could not be selected. (#14)
+- Manually entered hotspot talkgroups are kept when their name is already in use, and
+  Parrot is a private call. (#14)
+- A hotspot-only codeplug can be made from the web page, and generating one no longer
+  needs RadioID or BrandMeister to be reachable. (#13)
+
+### Added
+- `SHA256SUMS.txt` with every release, and steps to check a download. (#13)
+- An Intel macOS package built by CI. (#13)
+- The age of the bundled repeater and talkgroup data in the page footer. (#13)
+- A README that starts with Windows, and a new logo. (#13)
+- A Buy Me a Coffee link. (#16)
+
+### Tests
+- The suite makes no network calls, and grew from 34 to 167 tests.
+
+---
+
 ## Session 1 — Initial Architecture
 
 ### Goals
