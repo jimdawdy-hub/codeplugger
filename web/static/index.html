@@ -602,7 +602,8 @@
         <div class="row">
           <div style="flex:2">
             <label for="dmrId">DMR ID</label>
-            <input type="number" id="dmrId" placeholder="e.g. 3179879" min="1" autocomplete="off">
+            <input type="number" id="dmrId" placeholder="e.g. 3179879" min="1" autocomplete="off"
+                   oninput="clearUser()">
           </div>
           <div class="btn-inline">
             <button onclick="lookupUser()" id="btnLookup">Look Up</button>
@@ -917,6 +918,13 @@
     // -------------------------------------------------------------------------
     // Step 1: DMR lookup
     // -------------------------------------------------------------------------
+    // The callsign belongs to the ID that was looked up, so editing the ID drops it.
+    function clearUser() {
+      userCallsign = '';
+      hide(qs('#userInfo'));
+      updateSummary();
+    }
+
     async function lookupUser() {
       const id = parseInt(qs('#dmrId').value, 10);
       if (!id || id < 1000) { setError('lookupError', 'Enter a valid DMR ID'); return; }
@@ -924,6 +932,7 @@
       busy(qs('#btnLookup'), 'Looking up…');
       try {
         const data = await api('/api/lookup-user', { method: 'POST', body: JSON.stringify({ dmr_id: id }) });
+        if (parseInt(qs('#dmrId').value, 10) !== id) return;  // edited while waiting
         userCallsign = data.callsign;
         qs('#uiCallsign').textContent = data.callsign;
         qs('#uiName').textContent = data.name;
