@@ -845,6 +845,8 @@
             Generate &amp; download
           </button>
           <div id="genError" class="error hidden"></div>
+          <p id="coffee" class="muted hidden">Saved you an afternoon of clicking in CPS?
+            <a href="https://buymeacoffee.com/jimdawdy" target="_blank" rel="noopener">Buy me a coffee</a>.</p>
         </div>
       </div>
 
@@ -1377,6 +1379,7 @@
         a.remove();
         URL.revokeObjectURL(url);
         qs('#btnGenerate').textContent = '✓ Downloaded';
+        show(qs('#coffee'));
         setTimeout(() => { idle(qs('#btnGenerate'), 'Generate & download'); updateSummary(); }, 3000);
       } catch (e) {
         setError('genError', e || 'Generation failed');
