@@ -5,7 +5,7 @@ networks and talkgroups, and it writes a complete DMR codeplug as CSV files,
 ready for CPS CSV import into the DM-32UV programming software.
 
 Repeater data comes from RadioID and BrandMeister, plus a bundled database of
-16,000+ analog repeaters built from RepeaterBook KML data and regional directory
+16,000+ analog repeaters built from publicly available RepeaterBook KML data and regional directory
 PDFs. The bottom of the app's page shows how old the bundled data is.
 
 Runs on Windows, macOS and Linux as a **downloadable package**, a **Docker
