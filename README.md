@@ -11,7 +11,7 @@ PDFs. The bottom of the app's page shows how old the bundled data is.
 Runs on Windows, macOS and Linux as a **downloadable package**, a **Docker
 container**, or a **command-line tool**.
 
-![CODEPLUGGER](web/static/logo.png)
+<img src="web/static/logo.png" alt="CODEPLUGGER" width="360">
 
 ---
 
