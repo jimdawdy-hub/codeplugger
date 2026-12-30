@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from codeplug.bm_talkgroups import load_tg_names
+from codeplug.bm_talkgroups import load_catalog, load_tg_names
 from codeplug.builder import MAX_NAME_LEN, CodeplugBuilder, unique_contact_name
 from codeplug.models import CodeplugRequest, Repeater, Talkgroup
 from web.app import app
@@ -134,3 +134,40 @@ def test_manual_id_beyond_the_dmr_range_is_refused_by_name():
     response = generate([(12345678901234, "Typo")])
     assert response.status_code == 400
     assert "12345678901234" in response.json()["detail"]
+
+
+# ---------------------------------------------------------------------------
+# Zones: a channel in no zone cannot be selected on the radio
+# ---------------------------------------------------------------------------
+
+def check_zones(channels, zones, wanted):
+    """Every wanted talkgroup is in a zone; every zone fits and ends in Disconnect."""
+    reached = set()
+    for members in zones:
+        assert len(members) <= 64
+        assert channels[members[-1]] == 4000
+        reached.update(channels[m] for m in members)
+    assert reached == set(wanted) | {4000}
+
+
+@pytest.mark.parametrize("count", [62, 63, 64, 65, 200])
+@pytest.mark.parametrize("hotspot", [False, True])
+def test_builder_zones_hold_every_channel(count, hotspot):
+    wanted = [i for i in NAMES if i != 4000][:count]
+    codeplug = build(wanted, hotspot=hotspot)
+    channels = dict(zip([c.name for c in codeplug.channels], transmits_on(codeplug)))
+    check_zones(channels, [z.channels for z in codeplug.zones], wanted)
+    assert len({z.name for z in codeplug.zones}) == len(codeplug.zones)
+
+
+@pytest.mark.parametrize("wanted", [
+    *[[t["id"] for t in load_catalog()["US Regional"]][:n] for n in (63, 64, 65, 322)],
+    [t["id"] for t in load_catalog()["US Regional"]][:62] + [26233, 262339],
+])
+def test_exported_hotspot_zones_hold_every_channel(wanted):
+    response = generate([], hotspot_tg_ids=wanted)
+    archive = zipfile.ZipFile(io.BytesIO(response.content))
+    rows = lambda name: list(csv.DictReader(io.StringIO(archive.read(name).decode())))
+    ids = {t["Name"]: int(t["ID"]) for t in rows("talk_groups.csv")}
+    channels = {c["Channel Name"]: ids[c["TX Contact"]] for c in rows("channels.csv")}
+    check_zones(channels, [z["Channel Members"].split("|") for z in rows("zones.csv")], wanted)

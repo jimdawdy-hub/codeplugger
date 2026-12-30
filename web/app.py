@@ -401,7 +401,7 @@ def generate(req: GenerateRequest):
     codeplug = builder.build(repeaters)
 
     # --- Reorganize hotspot into per-category zones ---
-    # The builder created a single "Hotspot" zone; replace it with category zones.
+    # The builder created plain "Hotspot" zones; replace them with category zones.
     _tg_category: dict[int, str] = {
         tg["id"]: cat
         for cat, tgs in _BM_CATALOG.items()
@@ -414,11 +414,13 @@ def generate(req: GenerateRequest):
     # otherwise created on demand below when manual TGs are added.
     disc_ch_name: str | None = None
 
-    hotspot_zone = next((z for z in codeplug.zones if z.name == "Hotspot"), None)
-    if hotspot_zone:
-        codeplug.zones.remove(hotspot_zone)
+    hotspot_zones = [z for z in codeplug.zones if z.name.startswith("Hotspot")]
+    if hotspot_zones:
+        codeplug.zones = [z for z in codeplug.zones if z not in hotspot_zones]
+        # A large selection arrives in parts that each repeat the disconnect channel.
+        hotspot_channels = list(dict.fromkeys(n for z in hotspot_zones for n in z.channels))
 
-        for ch_name in hotspot_zone.channels:
+        for ch_name in hotspot_channels:
             ch = next((c for c in codeplug.channels if c.name == ch_name), None)
             if ch and _contact_to_tgid.get(ch.tx_contact) == 4000:
                 disc_ch_name = ch_name
@@ -426,7 +428,7 @@ def generate(req: GenerateRequest):
 
         # Group content channels by category (excluding disconnect)
         hs_cat_channels: dict[str, list[str]] = {}
-        for ch_name in hotspot_zone.channels:
+        for ch_name in hotspot_channels:
             if ch_name == disc_ch_name:
                 continue
             ch = next((c for c in codeplug.channels if c.name == ch_name), None)

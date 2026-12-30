@@ -235,6 +235,29 @@ class CodeplugBuilder:
         ))
         return name
 
+    def _add_zones(self, base: str, channels: list[str]) -> None:
+        """
+        Add a zone, split into parts when it is more than the radio allows.
+
+        A channel in no zone cannot be selected, so none may be cut off. Every
+        part ends in the disconnect channel.
+        """
+        size = Codeplug.MAX_CHANNELS_PER_ZONE
+        parts = [channels]
+        if len(channels) > size:
+            tg_ids = {c.name: self._contacts[c.tx_contact].dmr_id for c in self._channels}
+            disconnect = next(n for n in channels if tg_ids[n] == 4000)
+            rest = [n for n in channels if n != disconnect]
+            parts = [rest[i:i + size - 1] + [disconnect]
+                     for i in range(0, len(rest), size - 1)]
+        for part in parts:
+            name, counter = base, 2
+            while name in self._zone_names:
+                name = base[:MAX_NAME_LEN - len(str(counter))] + str(counter)
+                counter += 1
+            self._zone_names.add(name)
+            self._zones.append(Zone(name=name, channels=part))
+
     def _process_repeater(self, rep: Repeater, use_freq: bool) -> None:
         """Build contacts, RX group, channels, and zone for one repeater."""
         prefix = network_prefix(rep.network)
@@ -325,13 +348,7 @@ class CodeplugBuilder:
             channel_names.append(disc_ch_name)
 
         # --- Zone ---
-        base_zone = zone_name
-        z_counter = 2
-        while zone_name in self._zone_names:
-            zone_name = base_zone[:MAX_NAME_LEN - len(str(z_counter))] + str(z_counter)
-            z_counter += 1
-        self._zone_names.add(zone_name)
-        self._zones.append(Zone(name=zone_name, channels=channel_names[:64]))
+        self._add_zones(zone_name, channel_names)
 
     # -----------------------------------------------------------------------
 
@@ -396,5 +413,4 @@ class CodeplugBuilder:
 
         # hs_rx_group = RXGroup(name="Hotspot", contacts=contact_names[:32])
         # self._rx_groups.append(hs_rx_group)
-        self._zone_names.add("Hotspot")
-        self._zones.append(Zone(name="Hotspot", channels=channel_names[:64]))
+        self._add_zones("Hotspot", channel_names)
