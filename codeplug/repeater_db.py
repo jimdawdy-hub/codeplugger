@@ -77,7 +77,7 @@ def insert_repeater(
 ) -> bool:
     """Insert a repeater; silently skip duplicates. Returns True if inserted."""
     try:
-        conn.execute(
+        cur = conn.execute(
             """INSERT OR IGNORE INTO repeaters
                (source, callsign, city, state, country, rx_freq, tx_freq,
                 ctcss_encode, mode, notes)
@@ -85,7 +85,7 @@ def insert_repeater(
             (source, callsign or "", city or "", state or "", country,
              rx_freq, tx_freq, ctcss_encode, mode, notes or ""),
         )
-        return conn.total_changes > 0
+        return cur.rowcount > 0
     except sqlite3.IntegrityError:
         return False
 
@@ -181,6 +181,26 @@ def get_stats(conn: sqlite3.Connection) -> dict:
         "sources": sources,
         "by_mode": {r["mode"]: r["cnt"] for r in rows},
     }
+
+
+def get_snapshot(db_path: pathlib.Path = DB_PATH) -> dict:
+    """
+    Return {"count", "updated"}: how many analog (FM) repeaters, and the UTC
+    day of their last import.
+
+    The day comes from imported_at because the file's own mtime is reset by git,
+    PyInstaller and Docker, which would make old data look new.
+    """
+    if not db_path.exists():
+        return {"count": 0, "updated": None}
+    conn = get_connection(db_path)
+    try:
+        count, updated = conn.execute(
+            "SELECT COUNT(*), date(MAX(imported_at)) FROM repeaters WHERE mode = 'FM'"
+        ).fetchone()
+    finally:
+        conn.close()
+    return {"count": count, "updated": updated}
 
 
 def list_states(conn: sqlite3.Connection) -> list[str]:

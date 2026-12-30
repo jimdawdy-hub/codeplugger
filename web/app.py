@@ -151,6 +151,18 @@ async def health():
     return {"status": "ok", "repeater_db": repeater_db.DB_PATH.exists()}
 
 
+@app.get("/api/status")
+def status():
+    """Size and age of the bundled offline data, shown in the page footer."""
+    return {
+        "repeater_db": repeater_db.get_snapshot(),
+        "talkgroups": {
+            "count": len(_BM_TG_NAMES),
+            "updated": bm_catalog_mod.SNAPSHOT_DATE if _BM_TG_NAMES else None,
+        },
+    }
+
+
 @app.get("/api/hotspot-talkgroups")
 def hotspot_talkgroups():
     """Return the BM hotspot talkgroup catalog grouped by category (from CSV)."""
@@ -315,12 +327,16 @@ def generate(req: GenerateRequest):
     if not req.initials or len(req.initials.strip()) < 2:
         raise HTTPException(status_code=400, detail="Initials required")
 
-    # Re-fetch repeaters by state only (mirrors search endpoint)
+    # Re-fetch repeaters by state only (mirrors search endpoint). With none
+    # selected there is nothing to fetch, so hotspot-only and analog-only
+    # codeplugs still generate when RadioID is unreachable.
     api_networks = _expand_networks(req.networks)
 
     seen: set[tuple] = set()
     all_repeaters: list[Repeater] = []
-    unique_states = list(dict.fromkeys(loc.state for loc in req.locations if loc.state))
+    unique_states = list(dict.fromkeys(
+        loc.state for loc in req.locations if loc.state
+    )) if req.selected_repeaters else []
 
     for state in unique_states:
         found = radioid.search_repeaters(
@@ -347,7 +363,7 @@ def generate(req: GenerateRequest):
     bm_talkgroups: dict[int, str] = dict(_BM_TG_NAMES)  # CSV names
     bm_key = brandmeister._load_api_key()
     bm_index: dict = {}
-    if bm_key:
+    if bm_key and repeaters:  # both calls only improve repeater channels
         # Merge API names (API wins for any overlap, but CSV covers most)
         api_names = brandmeister.get_all_talkgroups(bm_key)
         bm_talkgroups.update(api_names)

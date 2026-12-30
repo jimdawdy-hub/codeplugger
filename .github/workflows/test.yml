@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   pytest:
     name: pytest — Python ${{ matrix.python-version }}
@@ -25,6 +28,9 @@ jobs:
 
       - run: pip install -r requirements-dev.txt
 
-      # These tests need no network: they build a codeplug from fixed repeater
-      # data and assert the CSV wire format the DM-32UV CPS expects.
+      # tests/test_frontend.py skips itself without node; fail here instead.
+      - run: node --version
+
+      # These tests need no network, and tests/conftest.py fails any that try:
+      # they build codeplugs from fixed data and canned API responses.
       - run: python -m pytest tests/ -v

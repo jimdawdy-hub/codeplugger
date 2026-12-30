@@ -11,6 +11,11 @@ import pathlib
 from .paths import ROOT
 _CSV_PATH = ROOT / "Talkgroups BrandMeister.csv"
 
+# Day this copy of the CSV was added to the repo. The CSV carries no date of its
+# own, and its mtime is reset by git, PyInstaller and Docker.
+# tests/test_status.py fails if the CSV changes and this does not.
+SNAPSHOT_DATE = "2026-04-26"
+
 # Category → zone name used in the generated codeplug (≤16 chars)
 CATEGORY_ZONE_NAMES: dict[str, str] = {
     "Wide Area":       "HS Wide Area",

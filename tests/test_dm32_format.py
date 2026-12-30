@@ -290,3 +290,10 @@ def test_zip_omits_rx_group_file_when_empty(codeplug):
 
 def test_csv_uses_crlf_line_endings(codeplug):
     assert csv_export.write_channels_csv(codeplug).endswith("\r\n")
+
+
+def test_zip_readme_links_to_the_project_page(codeplug):
+    """The README travels with the codeplug, so its link is the way back here."""
+    readme = csv_export.write_readme(codeplug)
+    assert "https://github.com/jimdawdy-hub/codeplugger" in readme
+    assert "codeplugger.radio" not in readme

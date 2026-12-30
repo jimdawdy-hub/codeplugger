@@ -6,6 +6,9 @@ on:
       - "v*"          # trigger on version tags: v0.1.0, v1.0.0, etc.
   workflow_dispatch:  # allow manual trigger from GitHub Actions tab
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build — ${{ matrix.os }}
@@ -19,6 +22,11 @@ jobs:
             exe: dist/CODEPLUGGER/CODEPLUGGER.exe
           - os: macos-latest
             artifact: CODEPLUGGER-macos
+            exe: dist/CODEPLUGGER/CODEPLUGGER
+          # macos-latest is Apple Silicon. GitHub retires this Intel image in
+          # November 2027; macos-26-intel is its successor.
+          - os: macos-15-intel
+            artifact: CODEPLUGGER-macos-x86_64
             exe: dist/CODEPLUGGER/CODEPLUGGER
           - os: ubuntu-latest
             artifact: CODEPLUGGER-linux
@@ -77,6 +85,19 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
+          merge-multiple: true
+
+      # Every archive is named, so a missing one stops the release.
+      - name: Generate checksums
+        working-directory: artifacts
+        run: |
+          sha256sum \
+            CODEPLUGGER-windows.zip \
+            CODEPLUGGER-macos.tar.gz \
+            CODEPLUGGER-macos-x86_64.tar.gz \
+            CODEPLUGGER-linux.tar.gz \
+            > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create release
         uses: softprops/action-gh-release@v2
@@ -90,13 +111,31 @@ jobs:
             | Platform | File |
             |---|---|
             | Windows | `CODEPLUGGER-windows.zip` |
-            | macOS | `CODEPLUGGER-macos.tar.gz` |
+            | macOS (Apple Silicon) | `CODEPLUGGER-macos.tar.gz` |
+            | macOS (Intel) | `CODEPLUGGER-macos-x86_64.tar.gz` |
             | Linux | `CODEPLUGGER-linux.tar.gz` |
 
             **Windows:** Download the ZIP, extract it anywhere, double-click `CODEPLUGGER.exe`.
             Your browser will open automatically to the app.
 
             **macOS / Linux:** Download the tar.gz, extract it, run `./CODEPLUGGER` in a terminal.
+
+            ### Verify your download
+
+            Windows will warn that the app is from an unknown publisher, because it
+            is not code-signed. To check that your file is the one this release's
+            build produced, compare its hash with the matching line in
+            `SHA256SUMS.txt` below.
+
+            Windows (PowerShell, in your Downloads folder):
+
+            ```powershell
+            Get-FileHash .\CODEPLUGGER-windows.zip -Algorithm SHA256
+            ```
+
+            macOS: `shasum -a 256 CODEPLUGGER-macos*.tar.gz`
+
+            Linux: `sha256sum -c --ignore-missing SHA256SUMS.txt`
 
             ### Or run it with Docker
 
@@ -128,5 +167,6 @@ jobs:
           prerelease: false
           make_latest: true
           files: |
-            artifacts/**/*.zip
-            artifacts/**/*.tar.gz
+            artifacts/*.zip
+            artifacts/*.tar.gz
+            artifacts/SHA256SUMS.txt
