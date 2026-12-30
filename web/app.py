@@ -151,6 +151,18 @@ async def health():
     return {"status": "ok", "repeater_db": repeater_db.DB_PATH.exists()}
 
 
+@app.get("/api/status")
+def status():
+    """Size and age of the bundled offline data, shown in the page footer."""
+    return {
+        "repeater_db": repeater_db.get_snapshot(),
+        "talkgroups": {
+            "count": len(_BM_TG_NAMES),
+            "updated": bm_catalog_mod.SNAPSHOT_DATE,
+        },
+    }
+
+
 @app.get("/api/hotspot-talkgroups")
 def hotspot_talkgroups():
     """Return the BM hotspot talkgroup catalog grouped by category (from CSV)."""

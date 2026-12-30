@@ -877,6 +877,7 @@
   <footer>
     <p>© 2026 James Dawdy, KQ9I. All rights reserved.</p>
     <p>CODEPLUGGER is not affiliated with Baofeng, BrandMeister, or RadioID.net.</p>
+    <p id="dataStatus" class="hidden"></p>
   </footer>
 
   <script>
@@ -1390,6 +1391,30 @@
     }
 
     // -------------------------------------------------------------------------
+    // Footer: age of the bundled offline data
+    // -------------------------------------------------------------------------
+    function describeSnapshot(snapshot, noun) {
+      if (!snapshot.count) return `no ${noun}`;
+      // The date is a plain UTC day; format it as UTC so it never shifts by one.
+      const day = new Date(snapshot.updated).toLocaleDateString(undefined,
+        { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+      return `${snapshot.count.toLocaleString()} ${noun} (${day})`;
+    }
+
+    async function loadDataStatus() {
+      try {
+        const data = await api('/api/status');
+        qs('#dataStatus').textContent = 'Bundled offline data: '
+          + describeSnapshot(data.repeater_db, 'analog repeaters') + ', '
+          + describeSnapshot(data.talkgroups, 'talkgroups')
+          + '. DMR repeaters are looked up live.';
+        show(qs('#dataStatus'));
+      } catch (e) {
+        // Informational only: leave the line hidden.
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // Utilities
     // -------------------------------------------------------------------------
     function escapeHtml(str) {
@@ -1411,6 +1436,7 @@
     });
 
     loadTalkgroups();
+    loadDataStatus();
     updateSummary();
   </script>
 </body>
