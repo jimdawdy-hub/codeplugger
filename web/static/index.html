@@ -1251,8 +1251,9 @@
       if (!userCallsign) b.push('Look up your DMR ID');
       if (!getSelectedStates().length) b.push('Add at least one state');
       if (!qsa('.net-cb:checked').length) b.push('Select at least one network');
-      if (!qsa('.rep-cb:checked').length && !qsa('.analog-cb:checked').length) {
-        b.push('Select at least one repeater');
+      if (!qsa('.rep-cb:checked').length && !qsa('.analog-cb:checked').length
+          && !qsa('.tg-cb:checked').length && !getManualTgs().length) {
+        b.push('Select at least one repeater or hotspot talkgroup');
       }
       if (!qs('#agreeBox').checked) b.push('Agree to the terms');
       if (qs('#initials').value.trim().length < 2) b.push('Enter your initials');
