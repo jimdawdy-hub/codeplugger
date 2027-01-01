@@ -295,6 +295,7 @@ Other useful flags:
 The bundled `data/repeaters.db` is built from a Google Drive ZIP of RepeaterBook KML files plus regional PDF directories. To refresh it:
 
 ```bash
+pip install -r requirements-dev.txt
 python import_data.py
 ```
 

@@ -1,2 +1,5 @@
 -r requirements.txt
+# For import_data.py. The app itself never reads PDFs, so it is not shipped.
+# 0.11.11 needs a Pillow that no longer supports Python 3.10.
+pdfplumber==0.11.10
 pytest==9.1.1

@@ -1,5 +1,14 @@
 # DMR Codeplug Generator — Development Changelog
 
+## Unreleased
+
+- Running `web/app.py` directly now listens on this computer only. It used to be
+  reachable from the network. The packages and the README's command already were local.
+- `import_data.py` could not start on a fresh install, because `pdfplumber` was
+  missing from the requirements files. It is now in `requirements-dev.txt`.
+
+---
+
 ## v0.4.0 — 2026-12-30
 
 **If you made a codeplug with v0.3.0 or earlier, generate and import it again.**
