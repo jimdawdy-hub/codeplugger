@@ -1,6 +1,9 @@
 # DMR Codeplug Generator — Development Changelog
 
-## Unreleased
+## v0.4.1 — 2026-12-31
+
+The downloadable packages and the Docker image work the same as v0.4.0. Both fixes are
+for people who run CODEPLUGGER from the source code. (#18)
 
 - Running `web/app.py` directly now listens on this computer only. It used to be
   reachable from the network. The packages and the README's command already were local.
